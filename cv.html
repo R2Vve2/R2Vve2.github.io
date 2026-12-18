@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CV: AI / ML Engineer</title>
+<title>Omar Ghamry: AI / ML Engineer CV</title>
 <style>
   :root { --ink:#111827; --muted:#4b5563; --line:#e5e7eb; --accent:#4338ca; }
   * { box-sizing: border-box; }
-  body { margin: 0; background: #f3f4f6; font: 9.6pt/1.36 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); }
+  body { margin: 0; background: #f3f4f6; font: 9.2pt/1.31 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); }
   .page { max-width: 210mm; min-height: 297mm; margin: 24px auto; background: #fff; padding: 11mm 13mm 10mm; box-shadow: 0 6px 30px rgba(0,0,0,.08); }
   a { color: var(--accent); text-decoration: none; }
   h1 { font-size: 20pt; margin: 0; letter-spacing: -.01em; }
-  h2 { font-size: 9.8pt; text-transform: uppercase; letter-spacing: .08em; color: var(--accent); margin: 9px 0 4px; padding-bottom: 3px; border-bottom: 1px solid var(--line); }
+  h2 { font-size: 9.8pt; text-transform: uppercase; letter-spacing: .08em; color: var(--accent); margin: 7px 0 3px; padding-bottom: 2px; border-bottom: 1px solid var(--line); }
   .role { font-size: 12pt; color: var(--muted); margin: 2px 0 6px; }
   .contact { font-size: 9.5pt; color: var(--muted); }
   .summary { margin: 6px 0 0; }
@@ -25,12 +25,14 @@
   .bar { max-width: 210mm; margin: 16px auto 0; display: flex; gap: 10px; justify-content: flex-end; padding: 0 4px; }
   .bar a, .bar button { font: 600 10pt system-ui, sans-serif; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--line); background: #fff; color: var(--ink); cursor: pointer; }
   .bar button { background: var(--accent); color: #fff; border-color: var(--accent); }
-  .placeholder { background: #fef3c7; border-radius: 4px; padding: 0 4px; }
+  .job { margin-bottom: 4px; break-inside: avoid; }
+  .job .head { display: flex; justify-content: space-between; gap: 12px; }
+  .job .date { color: var(--muted); font-size: 9pt; white-space: nowrap; }
+  .job p { margin: 1px 0 0; }
   @media print {
     body { background: #fff; }
-    .page { margin: 0; box-shadow: none; padding: 10mm 13mm; min-height: auto; }
+    .page { margin: 0; box-shadow: none; padding: 9mm 12mm; min-height: auto; }
     .bar { display: none; }
-    .placeholder { background: none; }
     @page { size: A4; margin: 0; }
   }
 </style>
@@ -38,12 +40,13 @@
 <body>
 <div class="bar"><a href="index.html">← Portfolio</a><button onclick="window.print()">Save as PDF</button></div>
 <div class="page">
-  <!-- SITE OWNER: to add your name, put it in the h1 and move "AI / Machine Learning Engineer" into
-       <div class="role">; add email/LinkedIn to the contact line. -->
-  <h1>AI / Machine Learning Engineer</h1>
+  <h1>Omar Mohamed Ghamry</h1>
+  <div class="role">AI / Machine Learning Engineer</div>
   <div class="contact">
+    <a href="mailto:oghamry64@gmail.com">oghamry64@gmail.com</a> ·
+    <a href="https://linkedin.com/in/omar-ghamry-ai24">linkedin.com/in/omar-ghamry-ai24</a> ·
     <a href="https://github.com/R2Vve2">github.com/R2Vve2</a> ·
-    Live demos: <a href="https://r2vve2.github.io">r2vve2.github.io</a>
+    <a href="https://r2vve2.github.io">r2vve2.github.io</a> · New Cairo, Egypt
   </div>
   <p class="summary">
     AI engineer who builds production LLM systems and understands the models underneath. 13 open-source projects
@@ -51,6 +54,14 @@
     database) and the infrastructure around LLMs (gateway, evaluation, security, text-to-SQL, MCP, RAG).
     Every result is measured on real runs, and English and Arabic are both tested.
   </p>
+
+  <h2>Experience</h2>
+  <div class="job"><div class="head"><span><b>Teaching Assistant, AI &amp; Machine Learning</b> · Future University in Egypt</span><span class="date">Oct 2025 – present</span></div>
+    <p>Co-instruct undergraduate AI and ML courses; design scikit-learn and TensorFlow labs on real datasets; mentor student projects.</p></div>
+  <div class="job"><div class="head"><span><b>AI Engineer Intern</b> · Elevvo Pathways (remote)</span><span class="date">Aug – Sep 2025</span></div>
+    <p>Developed and optimised NLP models with a cross-functional team, aimed at production deployment.</p></div>
+  <div class="job"><div class="head"><span><b>AI Engineer Intern</b> · Uneeq Interns</span><span class="date">Jan – Feb 2025</span></div>
+    <p>NLP experiments (preprocessing, feature extraction, evaluation); deployed small inference pipelines.</p></div>
 
   <h2>Production LLM systems</h2>
   <div class="proj"><b>prompt-shield</b>: prompt-injection &amp; jailbreak detection <span class="stack">· scikit-learn, FastAPI</span>
@@ -75,9 +86,9 @@
     <p>Cost-optimal decision threshold, model registry, drift monitoring, CI retrain gate; hold-out ROC-AUC 0.838.</p></div>
 
   <h2>Models from scratch (PyTorch)</h2>
-  <div class="proj"><b>tinygpt</b>: Llama-style GPT (RoPE, RMSNorm, SwiGLU, KV cache) and byte-level BPE tokenizer; val. perplexity 29.7; runs live in the browser via ONNX.</div>
-  <div class="proj"><b>loralab</b>: LoRA, NF4 4-bit quantization and QLoRA; LoRA matched full fine-tuning (90.1% vs 89.7%) with no forgetting (97.6% vs 41.7%).</div>
-  <div class="proj"><b>tiny-diffusion</b>: class-conditional DDPM/DDIM with classifier-free guidance; found and fixed EMA and DDIM-clipping bugs from the samples.</div>
+  <div class="proj"><b>tinygpt</b>: Llama-style GPT (RoPE, RMSNorm, SwiGLU, KV cache) and byte-level BPE tokenizer; val. perplexity 29.7; live in the browser (ONNX).</div>
+  <div class="proj"><b>loralab</b>: LoRA, NF4 4-bit quantization, QLoRA; LoRA matched full fine-tuning (90.1% vs 89.7%) without forgetting (97.6% vs 41.7%).</div>
+  <div class="proj"><b>tiny-diffusion</b>: class-conditional DDPM/DDIM with classifier-free guidance; fixed EMA and DDIM-clipping bugs found by inspecting samples.</div>
   <div class="proj"><b>minivec</b>: vector database with HNSW, IVF and product quantization; 95% recall at 7× exact-search speed, 16× compression.</div>
 
   <h2>Skills</h2>
@@ -85,10 +96,13 @@
     <div><b>LLM engineering</b> RAG, agents, MCP, evaluation, LLM-as-judge, fine-tuning (LoRA/QLoRA), prompt-injection defence</div>
     <div><b>ML / DL</b> PyTorch, transformers, diffusion, CLIP, scikit-learn, quantization, statistical testing</div>
     <div><b>Engineering</b> Python, FastAPI, Docker, GitHub Actions, MLflow, ONNX, SQL, JavaScript</div>
-    <div><b>Languages</b> Arabic (native), English</div>
+    <div><b>Languages</b> Arabic (native), English (C1)</div>
   </div>
 
-  <!-- SITE OWNER: add an "Education & experience" section here. -->
+  <h2>Education &amp; certifications</h2>
+  <div class="job"><div class="head"><span><b>BSc Computer Science</b> · Future University in Egypt · GPA 3.68 / 4.0</span><span class="date">2021 – 2025</span></div>
+    <p>Graduation project: assistive service robot with real-time sign-language recognition (Pose-TGCN on WLASL), ROS2 + SLAM navigation and Whisper voice control.</p></div>
+  <p style="margin:2px 0 0">Machine Learning Specialization; Neural Networks &amp; Deep Learning (DeepLearning.AI / Stanford) · Oracle OCI 2025 AI Foundations Associate</p>
 </div>
 </body>
 </html>
