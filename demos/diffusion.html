@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live demo: a diffusion model drawing digits from noise</title>
+<link rel="stylesheet" href="../assets/site.css?v=2">
+</head>
+<body>
+<main class="demo wrap">
+  <a class="back" href="../index.html#projects">← All projects</a>
+  <h1 style="margin-top:12px">Watch an AI draw a digit out of pure noise</h1>
+  <p class="muted" style="max-width:760px">
+    This is <b>tiny-diffusion</b>, the same family of models as Stable Diffusion and Midjourney, written from scratch.
+    Pick a digit: the model starts from random static and removes a little noise at each step until a handwritten
+    digit appears. It runs <b>entirely in your browser</b>; nothing is sent anywhere.
+  </p>
+
+  <div class="row" style="margin-top:20px">
+    <div class="panel">
+      <label class="ctl" style="margin-top:0">1. Pick a digit</label>
+      <div class="digits" id="digits"></div>
+
+      <label class="ctl" for="guidance">2. Guidance: how strongly to follow your choice <span id="gv" class="mono"></span></label>
+      <input type="range" id="guidance" min="1" max="5" step="0.5" value="3">
+      <div class="small muted">1 = loose, the model may drift to another shape. 3 = the trained default.</div>
+
+      <label class="ctl" for="steps">Denoising steps <span id="sv" class="mono"></span></label>
+      <input type="range" id="steps" min="10" max="50" step="5" value="25">
+
+      <div style="display:flex;gap:10px;margin-top:18px;flex-wrap:wrap">
+        <button class="btn" id="go" disabled>Generate 4 samples</button>
+        <button class="btn ghost" id="again" disabled>New random seeds</button>
+      </div>
+      <p class="status" id="status" style="margin-top:12px">Loading the model (8 MB)…</p>
+    </div>
+
+    <div class="panel">
+      <canvas id="grid" class="px" width="56" height="56" style="max-width:360px;display:block;margin:0 auto"></canvas>
+      <div class="small muted" style="text-align:center;margin-top:6px">4 samples, live while they are being denoised</div>
+      <div class="strip" id="strip"></div>
+      <div class="small muted" style="margin-top:6px">Sample 1, from noise (left) to digit (right)</div>
+    </div>
+  </div>
+
+  <details class="tech panel" style="margin-top:18px">
+    <summary>For engineers: what is running here</summary>
+    <ul>
+      <li>A class-conditional U-Net (residual blocks, self-attention at 7×7, sinusoidal time embedding), 2.1 M parameters, trained for 5 epochs on MNIST on a laptop CPU.</li>
+      <li>Exported from PyTorch to ONNX; ONNX Runtime Web output matches PyTorch to within 3×10⁻⁶.</li>
+      <li>Sampler: deterministic DDIM with classifier-free guidance, ε̂ = ε(x, ∅) + w·(ε(x, y) − ε(x, ∅)), conditional and unconditional passes batched together.</li>
+      <li>x̂₀ is clipped to [−1, 1] and ε is re-derived from the clipped x̂₀. Without that, guidance 3 produced scribbles; that bug and the fix are in the repository.</li>
+    </ul>
+    <p style="margin-top:10px"><a href="https://github.com/R2Vve2/tiny-diffusion">Source code, tests and training log on GitHub →</a></p>
+  </details>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js"></script>
+<script type="module">
+import { mulberry32, gaussian, yieldToBrowser } from "./js/rng.js?v=2";
+
+const $ = (id) => document.getElementById(id);
+let digit = 7, session, sched, seed = 1, busy = false;
+
+for (let d = 0; d < 10; d++) {
+  const b = document.createElement("button");
+  b.textContent = d;
+  b.className = d === digit ? "on" : "";
+  b.onclick = () => { digit = d; [...$("digits").children].forEach((c, i) => c.className = i === d ? "on" : ""); run(); };
+  $("digits").appendChild(b);
+}
+const strip = [];
+for (let i = 0; i < 8; i++) {
+  const c = document.createElement("canvas"); c.width = c.height = 28; $("strip").appendChild(c); strip.push(c);
+}
+const sync = () => { $("gv").textContent = (+$("guidance").value).toFixed(1); $("sv").textContent = $("steps").value; };
+$("guidance").oninput = sync; $("steps").oninput = sync; sync();
+
+function drawTile(ctx, img, ox, oy) {
+  const data = ctx.createImageData(28, 28);
+  for (let i = 0; i < 784; i++) {
+    const v = Math.max(0, Math.min(255, Math.round((img[i] + 1) * 127.5)));
+    data.data[4 * i] = data.data[4 * i + 1] = data.data[4 * i + 2] = v; data.data[4 * i + 3] = 255;
+  }
+  ctx.putImageData(data, ox, oy);
+}
+
+async function run() {
+  if (!session || busy) return;
+  busy = true; $("go").disabled = $("again").disabled = true;
+  const n = 4, steps = +$("steps").value, w = +$("guidance").value, T = sched.T;
+  const rand = mulberry32(seed * 7919 + digit);
+  const x = new Float32Array(n * 784).map(() => gaussian(rand));
+  const ts = Array.from({ length: steps }, (_, k) => Math.round((T - 1) - k * (T - 1) / (steps - 1)));
+  const grid = $("grid").getContext("2d"), snapAt = new Set(ts.map((_, k) => Math.round(k * (steps - 1) / 7)));
+  let snap = 0; const t0 = performance.now();
+  for (let k = 0; k < steps; k++) {
+    const t = ts[k], a = sched.abar[t], aPrev = k + 1 < steps ? sched.abar[ts[k + 1]] : 1.0;
+    const xx = new Float32Array(2 * n * 784); xx.set(x); xx.set(x, n * 784);
+    const tt = new BigInt64Array(2 * n).fill(BigInt(t));
+    const yy = new BigInt64Array(2 * n); for (let i = 0; i < n; i++) { yy[i] = BigInt(digit); yy[n + i] = BigInt(sched.num_classes); }
+    const out = await session.run({
+      x: new ort.Tensor("float32", xx, [2 * n, 1, 28, 28]), t: new ort.Tensor("int64", tt, [2 * n]),
+      y: new ort.Tensor("int64", yy, [2 * n]) });
+    const e = out.eps.data, sa = Math.sqrt(a), s1a = Math.sqrt(1 - a);
+    for (let i = 0; i < n * 784; i++) {
+      const eps = e[n * 784 + i] + w * (e[i] - e[n * 784 + i]);            // classifier-free guidance
+      const x0 = Math.max(-1, Math.min(1, (x[i] - s1a * eps) / sa));       // clip x̂₀ ...
+      const epsC = (x[i] - sa * x0) / s1a;                                  // ... and re-derive ε
+      x[i] = Math.sqrt(aPrev) * x0 + Math.sqrt(1 - aPrev) * epsC;           // DDIM, eta = 0
+    }
+    for (let s = 0; s < n; s++) drawTile(grid, x.subarray(s * 784, (s + 1) * 784), (s % 2) * 28, Math.floor(s / 2) * 28);
+    if (snapAt.has(k) && snap < 8) drawTile(strip[snap++].getContext("2d"), x.subarray(0, 784), 0, 0);
+    $("status").textContent = `Step ${k + 1} of ${steps}, noise level ${(Math.sqrt(1 - aPrev) * 100).toFixed(0)}%`;
+    await yieldToBrowser();
+  }
+  $("status").textContent = `Done: 4 × "${digit}" in ${((performance.now() - t0) / 1000).toFixed(1)} s on your device.`;
+  busy = false; $("go").disabled = $("again").disabled = false;
+}
+
+$("go").onclick = run;
+$("again").onclick = () => { seed++; run(); };
+
+try {
+  ort.env.wasm.numThreads = 1;
+  [session, sched] = await Promise.all([
+    ort.InferenceSession.create("models/tiny_diffusion_unet.onnx"),
+    fetch("models/tiny_diffusion_schedule.json").then((r) => r.json()),
+  ]);
+  $("status").textContent = "Ready.";
+  run();
+} catch (err) {
+  $("status").textContent = "Could not load the model: " + err.message;
+}
+</script>
+</body>
+</html>

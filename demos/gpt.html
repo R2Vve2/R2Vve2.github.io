@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live demo: a GPT written from scratch, writing Shakespeare</title>
+<link rel="stylesheet" href="../assets/site.css?v=2">
+</head>
+<body>
+<main class="demo wrap">
+  <a class="back" href="../index.html#projects">← All projects</a>
+  <h1 style="margin-top:12px">A GPT built from scratch, writing like Shakespeare</h1>
+  <p class="muted" style="max-width:780px">
+    This is <b>tinygpt</b>: the same architecture as Llama and ChatGPT's models, built line by line, at 2 million
+    parameters instead of hundreds of billions, trained for 24 minutes on a laptop on 1 MB of Shakespeare's plays. Type the
+    start of a scene and it continues it, one token at a time, <b>running in your browser</b>.
+  </p>
+
+  <div class="row" style="margin-top:20px">
+    <div class="panel">
+      <label class="ctl" for="prompt" style="margin-top:0">Start of the text</label>
+      <textarea id="prompt" rows="4">ROMEO:
+What light</textarea>
+      <div class="examples" style="margin-top:8px" id="starts"></div>
+
+      <label class="ctl" for="temp">Creativity (temperature) <span id="tv" class="mono"></span></label>
+      <input type="range" id="temp" min="0" max="1.5" step="0.1" value="0.8">
+      <div class="small muted">0 = always the single most likely next token. Higher = more surprising choices.</div>
+
+      <label class="ctl" for="len">Length <span id="lv" class="mono"></span> tokens</label>
+      <input type="range" id="len" min="40" max="300" step="20" value="160">
+
+      <div style="display:flex;gap:10px;margin-top:18px;flex-wrap:wrap">
+        <button class="btn" id="go" disabled>Write</button>
+        <button class="btn ghost" id="stop" disabled>Stop</button>
+      </div>
+      <p class="status" id="status" style="margin-top:12px">Loading the model (9 MB)…</p>
+    </div>
+
+    <div class="panel">
+      <div class="out" id="out"></div>
+      <div class="small muted" style="margin-top:8px" id="speed"></div>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-top:18px">
+    <h3>How the model sees your text</h3>
+    <p class="muted small">Models don't read letters or words; they read <b>tokens</b>. This tokenizer learned 768 merges from
+      Shakespeare, so frequent pieces ("ROMEO", " the") are one token and rare words are split. Arabic was never in the
+      training text, so it falls back to raw bytes, which is why it costs many more tokens. That is a real cost
+      issue with English-centric tokenizers.</p>
+    <input type="text" id="tokin" value="To be, or not to be: that is the question.">
+    <div class="toks" id="toks" style="margin-top:10px"></div>
+    <div class="small muted" id="tokstat"></div>
+  </div>
+
+  <details class="tech panel" style="margin-top:18px">
+    <summary>For engineers: what is running here</summary>
+    <ul>
+      <li>Decoder-only transformer, Llama-style: RoPE positions, RMSNorm, SwiGLU feed-forward, causal attention; 4 layers, 4 heads, d=192, 128-token context, 1.97 M parameters.</li>
+      <li>Byte-level BPE tokenizer trained from scratch (vocabulary 1024). The browser version gives the same ids as Python on 17,041 test tokens, including Arabic and emoji.</li>
+      <li>Validation perplexity 29.7; training stopped early when validation loss started rising (overfitting after step 1250).</li>
+      <li>Exported to ONNX (logits match PyTorch to within 10⁻⁵). Sampling: temperature + nucleus (top-p 0.95), same as the Python CLI. The browser re-runs the window every token; the Python version uses a KV cache, tested to give identical logits.</li>
+    </ul>
+    <p style="margin-top:10px"><a href="https://github.com/R2Vve2/tinygpt">Source code and tests on GitHub →</a></p>
+  </details>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js"></script>
+<script type="module">
+import { BPE } from "./js/bpe.js?v=2";
+import { yieldToBrowser } from "./js/rng.js?v=2";
+
+const $ = (id) => document.getElementById(id);
+let session, bpe, blockSize, stop = false;
+
+for (const s of ["ROMEO:\nWhat light", "JULIET:\nO Romeo, Romeo", "KING HENRY:\nOnce more", "First Citizen:\nWe are"]) {
+  const b = document.createElement("button"); b.textContent = s.replace("\n", " "); b.onclick = () => { $("prompt").value = s; generate(); };
+  $("starts").appendChild(b);
+}
+const sync = () => { $("tv").textContent = (+$("temp").value).toFixed(1); $("lv").textContent = $("len").value; };
+$("temp").oninput = sync; $("len").oninput = sync; sync();
+
+function sample(logits, temperature, topP = 0.95) {
+  if (temperature === 0) return logits.indexOf(Math.max(...logits));
+  const scaled = Array.from(logits, (l) => l / temperature), m = Math.max(...scaled);
+  const p = scaled.map((l) => Math.exp(l - m)), z = p.reduce((a, b) => a + b, 0);
+  const order = p.map((v, i) => [v / z, i]).sort((a, b) => b[0] - a[0]);
+  const keep = []; let cum = 0;
+  for (const [q, i] of order) { if (cum > topP) break; keep.push([q, i]); cum += q; } // always keeps the top token
+  let r = Math.random() * keep.reduce((a, [q]) => a + q, 0);
+  for (const [q, i] of keep) { r -= q; if (r <= 0) return i; }
+  return keep[keep.length - 1][1];
+}
+
+async function generate() {
+  if (!session) return;
+  stop = false; $("go").disabled = true; $("stop").disabled = false;
+  const prompt = $("prompt").value, ids = bpe.encode(prompt), n = +$("len").value, temp = +$("temp").value;
+  const start = ids.length, t0 = performance.now();
+  for (let k = 0; k < n && !stop; k++) {
+    const win = ids.slice(-blockSize);
+    const out = await session.run({ idx: new ort.Tensor("int64", BigInt64Array.from(win, BigInt), [1, win.length]) });
+    ids.push(sample(out.logits.data, temp));
+    const text = bpe.decode(ids.slice(start));
+    $("out").innerHTML = "";
+    const p = document.createElement("span"); p.className = "p"; p.textContent = prompt; $("out").append(p, text);
+    $("speed").textContent = `${k + 1} tokens, ${((k + 1) / ((performance.now() - t0) / 1000)).toFixed(0)} tokens/s on your device`;
+    await yieldToBrowser();
+  }
+  $("go").disabled = false; $("stop").disabled = true;
+}
+
+function showTokens() {
+  const text = $("tokin").value, ids = bpe.encode(text), strs = bpe.tokenStrings(ids);
+  const hue = (i) => `hsl(${(i * 47) % 360} 85% 90%)`;
+  $("toks").innerHTML = "";
+  strs.forEach((s, i) => {
+    const el = document.createElement("span"); el.textContent = s.replace(/\n/g, "↵"); el.style.background = hue(i);
+    el.title = `token id ${ids[i]}`; $("toks").appendChild(el);
+  });
+  const chars = Array.from(text).length;
+  $("tokstat").textContent = `${chars} characters → ${ids.length} tokens (${(chars / Math.max(1, ids.length)).toFixed(2)} characters per token). Hover a token to see its id.`;
+}
+
+$("go").onclick = generate;
+$("stop").onclick = () => { stop = true; };
+$("tokin").oninput = () => bpe && showTokens();
+
+try {
+  ort.env.wasm.numThreads = 1;
+  const [s, tok] = await Promise.all([
+    ort.InferenceSession.create("models/tinygpt_shakespeare.onnx"),
+    fetch("models/tinygpt_tokenizer.json").then((r) => r.json()),
+  ]);
+  session = s; bpe = new BPE(tok.merges); blockSize = tok.block_size;
+  $("status").textContent = "Ready."; $("go").disabled = false;
+  showTokens(); generate();
+} catch (err) {
+  $("status").textContent = "Could not load the model: " + err.message;
+}
+</script>
+</body>
+</html>

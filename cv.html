@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CV: AI / ML Engineer</title>
+<style>
+  :root { --ink:#111827; --muted:#4b5563; --line:#e5e7eb; --accent:#4338ca; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f3f4f6; font: 9.6pt/1.36 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); }
+  .page { max-width: 210mm; min-height: 297mm; margin: 24px auto; background: #fff; padding: 11mm 13mm 10mm; box-shadow: 0 6px 30px rgba(0,0,0,.08); }
+  a { color: var(--accent); text-decoration: none; }
+  h1 { font-size: 20pt; margin: 0; letter-spacing: -.01em; }
+  h2 { font-size: 9.8pt; text-transform: uppercase; letter-spacing: .08em; color: var(--accent); margin: 9px 0 4px; padding-bottom: 3px; border-bottom: 1px solid var(--line); }
+  .role { font-size: 12pt; color: var(--muted); margin: 2px 0 6px; }
+  .contact { font-size: 9.5pt; color: var(--muted); }
+  .summary { margin: 6px 0 0; }
+  .proj { margin-bottom: 4px; break-inside: avoid; }
+  .proj b { font-size: 9.8pt; }
+  .proj .stack { color: var(--muted); font-size: 9pt; }
+  .proj p { margin: 1px 0 0; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 18px; }
+  .skills div { margin-bottom: 3px; }
+  .skills b { display: inline-block; min-width: 118px; }
+  .bar { max-width: 210mm; margin: 16px auto 0; display: flex; gap: 10px; justify-content: flex-end; padding: 0 4px; }
+  .bar a, .bar button { font: 600 10pt system-ui, sans-serif; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--line); background: #fff; color: var(--ink); cursor: pointer; }
+  .bar button { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .placeholder { background: #fef3c7; border-radius: 4px; padding: 0 4px; }
+  @media print {
+    body { background: #fff; }
+    .page { margin: 0; box-shadow: none; padding: 10mm 13mm; min-height: auto; }
+    .bar { display: none; }
+    .placeholder { background: none; }
+    @page { size: A4; margin: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="bar"><a href="index.html">← Portfolio</a><button onclick="window.print()">Save as PDF</button></div>
+<div class="page">
+  <!-- SITE OWNER: to add your name, put it in the h1 and move "AI / Machine Learning Engineer" into
+       <div class="role">; add email/LinkedIn to the contact line. -->
+  <h1>AI / Machine Learning Engineer</h1>
+  <div class="contact">
+    <a href="https://github.com/R2Vve2">github.com/R2Vve2</a> ·
+    Live demos: <a href="https://r2vve2.github.io">r2vve2.github.io</a>
+  </div>
+  <p class="summary">
+    AI engineer who builds production LLM systems and understands the models underneath. 13 open-source projects
+    with 221 automated tests and CI: core models implemented from scratch (GPT, diffusion, LoRA/QLoRA, vector
+    database) and the infrastructure around LLMs (gateway, evaluation, security, text-to-SQL, MCP, RAG).
+    Every result is measured on real runs, and English and Arabic are both tested.
+  </p>
+
+  <h2>Production LLM systems</h2>
+  <div class="proj"><b>prompt-shield</b>: prompt-injection &amp; jailbreak detection <span class="stack">· scikit-learn, FastAPI</span>
+    <p>Rules + TF-IDF classifier + optional LLM judge, English and Arabic; F1 0.899 on deepset. Built a frozen realistic test set that exposed 28% false alarms the benchmark hid; cut them to 16% while raising attack recall to 80%.</p></div>
+  <div class="proj"><b>llm-gateway</b>: OpenAI-compatible LLM gateway <span class="stack">· FastAPI, Prometheus</span>
+    <p>Exact + semantic caching, budgets, token-bucket rate limits, PII redaction, fallback chains with circuit breakers and jittered retries, SSE streaming. Live failover test exposed and fixed an HTTP 500 on unexpected SDK errors.</p></div>
+  <div class="proj"><b>evalkit</b>: LLM evaluation and regression testing <span class="stack">· Python, statistics</span>
+    <p>YAML suites, LLM-as-judge with position-bias control, bootstrap CIs and exact McNemar tests, CI gates. On a real model, measured a prompt fix (70%→90%) and correctly flagged it as not yet significant.</p></div>
+  <div class="proj"><b>askdb</b>: safe text-to-SQL agent <span class="stack">· sqlglot, SQLite</span>
+    <p>Schema linking, self-correction, five independent safety layers (AST guard, read-only connection, timeout, limits). Benchmarked local models (Qwen 0.5B: 45% execution accuracy); fixed a SQL-extraction bug found on real output.</p></div>
+  <div class="two">
+    <div class="proj"><b>vault-mcp</b>: MCP server for notes
+      <p>9 tools, hybrid BM25 + vector search, backlinks, safe writes.</p></div>
+    <div class="proj"><b>clip-photo-search</b>: private photo search
+      <p>CLIP, 88.9% zero-shot on CIFAR-10; Arabic queries 1/5→4/5.</p></div>
+    <div class="proj"><b>docmind-rag</b>: cited RAG service
+      <p>Hybrid retrieval, MRR 1.0, CI evaluation gate, Docker.</p></div>
+    <div class="proj"><b>agentlab</b>: tool-using agents
+      <p>Traces with tokens and cost, deterministic evals, MCP.</p></div>
+  </div>
+  <div class="proj"><b>churn-mlops</b>: end-to-end churn prediction <span class="stack">· scikit-learn, MLflow, Docker</span>
+    <p>Cost-optimal decision threshold, model registry, drift monitoring, CI retrain gate; hold-out ROC-AUC 0.838.</p></div>
+
+  <h2>Models from scratch (PyTorch)</h2>
+  <div class="proj"><b>tinygpt</b>: Llama-style GPT (RoPE, RMSNorm, SwiGLU, KV cache) and byte-level BPE tokenizer; val. perplexity 29.7; runs live in the browser via ONNX.</div>
+  <div class="proj"><b>loralab</b>: LoRA, NF4 4-bit quantization and QLoRA; LoRA matched full fine-tuning (90.1% vs 89.7%) with no forgetting (97.6% vs 41.7%).</div>
+  <div class="proj"><b>tiny-diffusion</b>: class-conditional DDPM/DDIM with classifier-free guidance; found and fixed EMA and DDIM-clipping bugs from the samples.</div>
+  <div class="proj"><b>minivec</b>: vector database with HNSW, IVF and product quantization; 95% recall at 7× exact-search speed, 16× compression.</div>
+
+  <h2>Skills</h2>
+  <div class="skills">
+    <div><b>LLM engineering</b> RAG, agents, MCP, evaluation, LLM-as-judge, fine-tuning (LoRA/QLoRA), prompt-injection defence</div>
+    <div><b>ML / DL</b> PyTorch, transformers, diffusion, CLIP, scikit-learn, quantization, statistical testing</div>
+    <div><b>Engineering</b> Python, FastAPI, Docker, GitHub Actions, MLflow, ONNX, SQL, JavaScript</div>
+    <div><b>Languages</b> Arabic (native), English</div>
+  </div>
+
+  <!-- SITE OWNER: add an "Education & experience" section here. -->
+</div>
+</body>
+</html>
